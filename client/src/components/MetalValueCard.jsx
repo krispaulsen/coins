@@ -4,6 +4,7 @@ export default function MetalValueCard({
   breakdown,
   onRecalculate,
   loading,
+  spotPricesAvailable = true,
   emptyMessage = 'Add weight and composition to calculate melt value.',
 }) {
   return (
@@ -11,10 +12,18 @@ export default function MetalValueCard({
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h3 className="text-lg font-semibold text-amber-400">Melt Value</h3>
-          <p className="text-3xl font-bold">${Number(metalValueUsd || 0).toFixed(2)}</p>
-          {metalValueUpdatedAt && (
-            <p className="mt-1 text-xs text-slate-500">
-              Updated {new Date(metalValueUpdatedAt).toLocaleString()}
+          {spotPricesAvailable ? (
+            <>
+              <p className="text-3xl font-bold">${Number(metalValueUsd || 0).toFixed(2)}</p>
+              {metalValueUpdatedAt && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Updated {new Date(metalValueUpdatedAt).toLocaleString()}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-slate-400">
+              Spot prices are unavailable, so melt value is not shown.
             </p>
           )}
         </div>
@@ -30,7 +39,7 @@ export default function MetalValueCard({
         )}
       </div>
 
-      {breakdown?.length > 0 ? (
+      {spotPricesAvailable && breakdown?.length > 0 ? (
         <div className="space-y-2">
           {breakdown.map((row) => (
             <div
@@ -46,9 +55,9 @@ export default function MetalValueCard({
             </div>
           ))}
         </div>
-      ) : (
+      ) : spotPricesAvailable ? (
         <p className="text-sm text-slate-500">{emptyMessage}</p>
-      )}
+      ) : null}
     </div>
   );
 }

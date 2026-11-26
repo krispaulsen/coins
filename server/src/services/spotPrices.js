@@ -61,11 +61,20 @@ async function fetchLivePrices() {
   try {
     const prices = await fetchFromMetalMetric();
     if (Object.keys(prices).length >= 3) return prices;
+    console.warn('MetalMetric returned no usable prices, trying AURUM');
   } catch (err) {
     console.warn('MetalMetric failed, trying AURUM:', err.message);
   }
 
-  return fetchFromAurum();
+  try {
+    return await fetchFromAurum();
+  } catch (err) {
+    console.warn('AURUM failed:', err.message);
+    const unavailable = new Error('Spot prices are unavailable');
+    unavailable.code = 'SPOT_PRICES_UNAVAILABLE';
+    unavailable.status = 503;
+    throw unavailable;
+  }
 }
 
 async function isCacheFresh() {

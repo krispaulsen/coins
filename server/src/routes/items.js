@@ -654,10 +654,15 @@ router.post('/', async (req, res, next) => {
       return;
     }
 
-    await updateItemMetalValue(item);
-    await refreshParentSetIfAny(item);
-    const { breakdown } = await calculateMetalValue(item);
-    res.status(201).json(serializeItem(item, req, breakdown));
+    const valuation = await updateItemMetalValue(item);
+    if (valuation.spotPricesAvailable) {
+      await refreshParentSetIfAny(item);
+    }
+    res.status(201).json(
+      serializeItem(item, req, valuation.breakdown, {
+        spotPricesAvailable: valuation.spotPricesAvailable,
+      })
+    );
   } catch (err) {
     if (err.status) {
       return res.status(err.status).json({ error: err.message });
@@ -685,7 +690,7 @@ router.get('/:id', async (req, res, next) => {
       );
     }
 
-    const { breakdown } = await calculateMetalValue(item);
+    const valuation = await calculateMetalValue(item);
     let parentSet = null;
     if (item.setId) {
       parentSet = await Item.findOne({
@@ -695,7 +700,8 @@ router.get('/:id', async (req, res, next) => {
     }
 
     res.json(
-      serializeItem(item, req, breakdown, {
+      serializeItem(item, req, valuation.breakdown, {
+        spotPricesAvailable: valuation.spotPricesAvailable,
         parentSet: parentSet
           ? {
               _id: parentSet._id,
@@ -763,22 +769,27 @@ router.put('/:id', async (req, res, next) => {
       );
     }
 
-    await updateItemMetalValue(item);
+    const valuation = await updateItemMetalValue(item);
 
-    // Refresh old and new parent sets if membership changed
-    const newSetId = item.setId?.toString() || null;
-    if (previousSetId && previousSetId !== newSetId) {
-      const oldParent = await Item.findOne({
-        _id: previousSetId,
-        userId: req.user.id,
-        itemType: 'set',
-      });
-      if (oldParent) await refreshSetMetalValue(oldParent);
+    if (valuation.spotPricesAvailable) {
+      // Refresh old and new parent sets if membership changed
+      const newSetId = item.setId?.toString() || null;
+      if (previousSetId && previousSetId !== newSetId) {
+        const oldParent = await Item.findOne({
+          _id: previousSetId,
+          userId: req.user.id,
+          itemType: 'set',
+        });
+        if (oldParent) await refreshSetMetalValue(oldParent);
+      }
+      await refreshParentSetIfAny(item);
     }
-    await refreshParentSetIfAny(item);
 
-    const { breakdown } = await calculateMetalValue(item);
-    res.json(serializeItem(item, req, breakdown));
+    res.json(
+      serializeItem(item, req, valuation.breakdown, {
+        spotPricesAvailable: valuation.spotPricesAvailable,
+      })
+    );
   } catch (err) {
     if (err.status) {
       return res.status(err.status).json({ error: err.message });
@@ -923,23 +934,33 @@ router.post('/:id/recalculate-value', async (req, res, next) => {
 
     if (item.itemType === 'set') {
       const members = await loadMembers(item);
+      let spotPricesAvailable = true;
       for (const member of members) {
-        await updateItemMetalValue(member);
+        const valuation = await updateItemMetalValue(member);
+        if (!valuation.spotPricesAvailable) spotPricesAvailable = false;
       }
-      await refreshSetMetalValue(item);
+      if (spotPricesAvailable) {
+        await refreshSetMetalValue(item);
+      }
       const refreshedMembers = await loadMembers(item);
       return res.json(
         serializeItem(item, req, null, {
           members: refreshedMembers.map((m) => serializeItem(m, req)),
           memberCount: refreshedMembers.length,
+          spotPricesAvailable,
         })
       );
     }
 
-    await updateItemMetalValue(item);
-    await refreshParentSetIfAny(item);
-    const { breakdown } = await calculateMetalValue(item);
-    res.json(serializeItem(item, req, breakdown));
+    const valuation = await updateItemMetalValue(item);
+    if (valuation.spotPricesAvailable) {
+      await refreshParentSetIfAny(item);
+    }
+    res.json(
+      serializeItem(item, req, valuation.breakdown, {
+        spotPricesAvailable: valuation.spotPricesAvailable,
+      })
+    );
   } catch (err) {
     next(err);
   }

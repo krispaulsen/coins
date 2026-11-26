@@ -4,10 +4,17 @@ const GRAMS_PER_TROY_OZ = 31.1034768;
 
 export async function calculateMetalValue(item) {
   if (!item.weightGrams || !item.composition?.length) {
-    return { totalUsd: 0, breakdown: [] };
+    return { totalUsd: 0, breakdown: [], spotPricesAvailable: true };
   }
 
-  const spotPrices = await getSpotPriceMap();
+  let spotPrices;
+  try {
+    spotPrices = await getSpotPriceMap();
+  } catch (err) {
+    if (err.code !== 'SPOT_PRICES_UNAVAILABLE') throw err;
+    return { totalUsd: null, breakdown: null, spotPricesAvailable: false };
+  }
+
   const breakdown = [];
   let totalUsd = 0;
 
@@ -37,13 +44,18 @@ export async function calculateMetalValue(item) {
   return {
     totalUsd: Number(totalUsd.toFixed(2)),
     breakdown,
+    spotPricesAvailable: true,
   };
 }
 
 export async function updateItemMetalValue(item) {
-  const { totalUsd } = await calculateMetalValue(item);
-  item.metalValueUsd = totalUsd;
+  const valuation = await calculateMetalValue(item);
+  if (!valuation.spotPricesAvailable) {
+    return valuation;
+  }
+
+  item.metalValueUsd = valuation.totalUsd;
   item.metalValueUpdatedAt = new Date();
   await item.save();
-  return item;
+  return valuation;
 }

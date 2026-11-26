@@ -102,7 +102,12 @@ export default function ItemDetail() {
               members: res.data.members ?? prev.members,
               memberCount: res.data.memberCount ?? prev.memberCount,
               parentSet: res.data.parentSet ?? prev.parentSet,
-              metalBreakdown: res.data.metalBreakdown ?? prev.metalBreakdown,
+              metalBreakdown:
+                res.data.spotPricesAvailable === false
+                  ? null
+                  : (res.data.metalBreakdown ?? prev.metalBreakdown),
+              spotPricesAvailable:
+                res.data.spotPricesAvailable ?? prev.spotPricesAvailable,
             }
           : res.data
       );
@@ -362,10 +367,12 @@ export default function ItemDetail() {
               onUpdated={(updated) =>
                 setItem((prev) => ({
                   ...updated,
-                  // Preserve set members when image upload response is a plain item
+                  // Image routes return the item without a fresh valuation.
                   members: prev?.members,
                   memberCount: prev?.memberCount,
                   parentSet: prev?.parentSet,
+                  metalBreakdown: prev?.metalBreakdown,
+                  spotPricesAvailable: prev?.spotPricesAvailable,
                 }))
               }
             />
@@ -377,6 +384,7 @@ export default function ItemDetail() {
             metalValueUsd={item.metalValueUsd}
             metalValueUpdatedAt={item.metalValueUpdatedAt}
             breakdown={isSet ? null : item.metalBreakdown}
+            spotPricesAvailable={item.spotPricesAvailable !== false}
             onRecalculate={handleRecalculate}
             loading={recalculating}
             emptyMessage={
